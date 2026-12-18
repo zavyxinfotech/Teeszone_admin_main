@@ -14,6 +14,14 @@ export const metadata: Metadata = {
   title: { default: "TeesZone Admin", template: "%s · TeesZone Admin" },
   description: "TeesZone back office — catalog, pricing, promotions, content and leads.",
   robots: { index: false, follow: false },
+  icons: {
+    icon: [
+      { url: "/favicon.ico?v=2", sizes: "any" },
+      { url: "/icon.png?v=2", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico?v=2",
+    apple: "/icon.png?v=2",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

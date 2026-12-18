@@ -29,7 +29,7 @@ export const slugify = (s: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-const STORE_URL = (process.env.NEXT_PUBLIC_STORE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+const STORE_URL = (process.env.NEXT_PUBLIC_STORE_URL ?? "http://localhost:3000/shop").replace(/\/$/, "");
 export const storeUrl = (path = "") => `${STORE_URL}${path}`;
 const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4010/api").replace(/\/$/, "");
 export const imageUrl = (path: string) => {
