@@ -12,6 +12,7 @@ import { ImageField } from "@/components/shared/ImageField";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { useCustomization3DModels, useUpsertCustomization3DModel, useDeleteCustomization3DModel } from "@/hooks/use-catalog";
 import { customization3DApi } from "@/lib/api";
+import { imageUrl } from "@/lib/format";
 import type { CustomizationColorModel } from "@/lib/types";
 import defaultColors from "@/data/customizationColors.json";
 
@@ -314,12 +315,13 @@ export function Customization3DManagementView() {
                         <>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={model.modelImageUrl}
+                            src={imageUrl(model.modelImageUrl)}
                             alt={`${model.colorName} Front View`}
+                            loading="lazy"
                             className="max-h-full max-w-full object-contain transition-transform group-hover:scale-105"
                           />
                           <a
-                            href={model.modelImageUrl}
+                            href={imageUrl(model.modelImageUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity text-xs gap-1 font-semibold"
@@ -376,12 +378,13 @@ export function Customization3DManagementView() {
                         <>
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
-                            src={model.modelBackImageUrl}
+                            src={imageUrl(model.modelBackImageUrl)}
                             alt={`${model.colorName} Back View`}
+                            loading="lazy"
                             className="max-h-full max-w-full object-contain transition-transform group-hover:scale-105"
                           />
                           <a
-                            href={model.modelBackImageUrl}
+                            href={imageUrl(model.modelBackImageUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity text-xs gap-1 font-semibold"
