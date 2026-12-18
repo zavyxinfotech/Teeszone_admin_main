@@ -116,11 +116,15 @@ export function PortfolioManagementView() {
 
     setSubmitting(true);
     try {
+      const payload: PortfolioClientInput = {
+        ...formData,
+        companyName: formData.companyName?.trim() || formData.clientName.trim(),
+      };
       if (editingItem) {
-        await portfolioApi.update(editingItem.id, formData);
+        await portfolioApi.update(editingItem.id, payload);
         toast.success("Client portfolio updated successfully");
       } else {
-        await portfolioApi.create(formData);
+        await portfolioApi.create(payload);
         toast.success("Client portfolio entry created successfully");
       }
       setDialogOpen(false);
