@@ -22,6 +22,8 @@ export interface ProductColor {
   hex: string;
   image: string;
   backImage?: string;
+  leftImage?: string;
+  rightImage?: string;
   chestImage?: string;
   detailImage?: string;
   image4?: string;
@@ -68,6 +70,9 @@ export interface Product {
   id: string;
   name: string;
   slug: string;
+  sku?: string | null;
+  inventory?: number;
+  customizable?: boolean;
   collections: string[];
   description: string;
   fit: string;
@@ -84,6 +89,8 @@ export interface Product {
   megaSale?: boolean;
   ordersDelivered?: number;
   sizeChartImage?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
 }
 
 export interface Review {
@@ -159,6 +166,9 @@ export interface AdminProduct extends Product {
 export interface ProductInput {
   name: string;
   slug: string;
+  sku?: string | null;
+  inventory?: number;
+  customizable?: boolean;
   description: string;
   fit: string;
   fabric: string;
@@ -177,6 +187,8 @@ export interface ProductInput {
   sortOrder: number;
   ordersDelivered?: number;
   sizeChartImage?: string | null;
+  seoTitle?: string | null;
+  seoDescription?: string | null;
 }
 
 export interface AdminCollection extends Collection {
@@ -412,4 +424,128 @@ export interface AdminProductionVideo {
   isActive: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface AdminLogoColor {
+  id: number;
+  color_name: string;
+  color_code: string;
+  display_order: number;
+  is_active: boolean;
+  is_deleted: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LogoColorInput {
+  color_name: string;
+  color_code: string;
+  display_order: number;
+  is_active: boolean;
+}
+
+export type TshirtViewType = "front" | "back" | "left" | "right";
+
+export interface AdminTshirtColorImage {
+  id: number;
+  tshirt_color_id: number;
+  view_type: TshirtViewType;
+  s3_object_key: string;
+  image_url: string;
+  proxy_url: string;
+  image_width: number;
+  image_height: number;
+  is_active: boolean;
+}
+
+export interface AdminTshirtColor {
+  id: number;
+  color_name: string;
+  color_slug: string;
+  color_code: string;
+  display_order: number;
+  is_active: boolean;
+  is_deleted: boolean;
+  views: Record<TshirtViewType, string | null>;
+  view_proxies: Record<TshirtViewType, string | null>;
+  images: AdminTshirtColorImage[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TshirtColorUpdateInput {
+  color_name?: string;
+  color_code?: string;
+  display_order?: number;
+  is_active?: boolean;
+}
+
+export type TippingType = "none" | "single" | "double";
+
+export interface AdminTippingGlobalSettings {
+  id: number;
+  tipping_enabled: boolean;
+  single_tipping_enabled: boolean;
+  double_tipping_enabled: boolean;
+  allow_custom_colors: boolean;
+  allow_independent_sleeves: boolean;
+  allow_independent_front_back: boolean;
+  allow_independent_double_colors: boolean;
+  allow_customer_thickness: boolean;
+  allow_customer_spacing: boolean;
+  default_thickness: number;
+  default_spacing: number;
+  default_collar_color: string;
+  default_left_sleeve_color: string;
+  default_right_sleeve_color: string;
+}
+
+export interface AdminTippingColor {
+  id: number;
+  color_name: string;
+  color_code: string;
+  allow_collar: boolean;
+  allow_sleeve: boolean;
+  display_order: number;
+  is_active: boolean;
+}
+
+export interface AdminTippingColorInput {
+  color_name: string;
+  color_code: string;
+  allow_collar?: boolean;
+  allow_sleeve?: boolean;
+  display_order?: number;
+  is_active?: boolean;
+}
+
+export interface AdminProductTippingConfig {
+  id?: number;
+  product_id: string;
+  product_slug?: string;
+  product_name?: string;
+  tipping_enabled: boolean;
+  single_tipping_enabled: boolean;
+  double_tipping_enabled: boolean;
+  collar_tipping_enabled: boolean;
+  collar_tipping_type: TippingType;
+  collar_tipping_colour: string;
+  collar_stripe_thickness: number;
+  collar_stripe_spacing: number;
+  left_sleeve_tipping_enabled: boolean;
+  left_sleeve_tipping_type: TippingType;
+  left_sleeve_tipping_colour: string;
+  left_sleeve_stripe_thickness: number;
+  left_sleeve_stripe_spacing: number;
+  right_sleeve_tipping_enabled: boolean;
+  right_sleeve_tipping_type: TippingType;
+  right_sleeve_tipping_colour: string;
+  right_sleeve_stripe_thickness: number;
+  right_sleeve_stripe_spacing: number;
+  sync_both_sleeves: boolean;
+  sync_front_back: boolean;
+  allowed_color_ids?: number[] | null;
+  geometry_config?: Record<string, number> | null;
+  overlay_assets?: Record<string, string | null> | null;
+  is_published: boolean;
 }

@@ -675,6 +675,62 @@ export function OrdersView() {
                               </div>
                             </div>
 
+                            {/* Tipping Specifications */}
+                            {design.tipping &&
+                              (design.tipping.collar?.type !== "none" ||
+                                design.tipping.leftSleeve?.type !== "none" ||
+                                design.tipping.rightSleeve?.type !== "none" ||
+                                design.tipping.backCollar?.type !== "none") && (
+                                <div className="bg-rose-50/50 border border-rose-200/80 rounded-lg p-2.5 space-y-1.5">
+                                  <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#80011F]">
+                                    <span>Tipping Customization</span>
+                                    <span className="text-muted-foreground font-normal">
+                                      {design.tipping.syncBothSleeves ? "Sleeves Synced" : "Independent Sleeves"} ·{" "}
+                                      {design.tipping.syncFrontBack ? "F/B Synced" : "Independent F/B"}
+                                    </span>
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                                    <div className="flex items-center gap-1.5 bg-background border border-border/60 rounded px-2 py-1">
+                                      <span
+                                        className="h-3 w-3 rounded-full border border-black/20 shrink-0"
+                                        style={{ backgroundColor: design.tipping.collar?.colorHex || "#FFFFFF" }}
+                                      />
+                                      <span className="truncate">
+                                        Collar: <strong>{design.tipping.collar?.type || "none"}</strong>
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 bg-background border border-border/60 rounded px-2 py-1">
+                                      <span
+                                        className="h-3 w-3 rounded-full border border-black/20 shrink-0"
+                                        style={{ backgroundColor: design.tipping.leftSleeve?.colorHex || "#FFFFFF" }}
+                                      />
+                                      <span className="truncate">
+                                        L Sleeve: <strong>{design.tipping.leftSleeve?.type || "none"}</strong>
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 bg-background border border-border/60 rounded px-2 py-1">
+                                      <span
+                                        className="h-3 w-3 rounded-full border border-black/20 shrink-0"
+                                        style={{
+                                          backgroundColor:
+                                            (design.tipping.syncBothSleeves
+                                              ? design.tipping.leftSleeve?.colorHex
+                                              : design.tipping.rightSleeve?.colorHex) || "#FFFFFF",
+                                        }}
+                                      />
+                                      <span className="truncate">
+                                        R Sleeve:{" "}
+                                        <strong>
+                                          {(design.tipping.syncBothSleeves
+                                            ? design.tipping.leftSleeve?.type
+                                            : design.tipping.rightSleeve?.type) || "none"}
+                                        </strong>
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              )}
+
                             {/* Elements List */}
                             {(frontElements.length > 0 || backElements.length > 0) && (
                               <div className="space-y-1 pt-1">

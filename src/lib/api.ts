@@ -6,9 +6,16 @@
 import type {
   AdminCollection,
   AdminFabric,
+  AdminLogoColor,
   AdminProduct,
+  AdminProductTippingConfig,
   AdminPromotion,
   AdminReview,
+  AdminTippingColor,
+  AdminTippingColorInput,
+  AdminTippingGlobalSettings,
+  AdminTshirtColor,
+  AdminTshirtColorImage,
   AuthUser,
   Collection,
   CollectionInput,
@@ -20,6 +27,9 @@ import type {
   CustomizationColorModel,
   FabricInput,
   HomeContent,
+  LogoColorInput,
+  TshirtColorUpdateInput,
+  TshirtViewType,
   Paginated,
   ProductColorModel,
   ProductColorModelInput,
@@ -145,6 +155,114 @@ export const customization3DApi = {
       method: "POST",
       formData: fd,
     });
+  },
+};
+
+export const tshirtColorsApi = {
+  adminList: () => request<AdminTshirtColor[]>("/admin/tshirt-colors"),
+  create: (formData: FormData) =>
+    requestFull<AdminTshirtColor>("/admin/tshirt-colors", { method: "POST", formData }),
+  update: (id: number, input: TshirtColorUpdateInput) =>
+    requestFull<AdminTshirtColor>(`/admin/tshirt-colors/${id}`, { method: "PUT", body: input }),
+  toggleStatus: (id: number, is_active: boolean) =>
+    requestFull<AdminTshirtColor>(`/admin/tshirt-colors/${id}/status`, {
+      method: "PATCH",
+      body: { is_active },
+    }),
+  remove: (id: number) =>
+    requestFull<{
+      id: number;
+      is_deleted: boolean;
+      is_active: boolean;
+      preservedForOrders: boolean;
+    }>(`/admin/tshirt-colors/${id}`, { method: "DELETE" }),
+  replaceViewImage: (id: number, view: TshirtViewType, file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return requestFull<AdminTshirtColorImage>(`/admin/tshirt-colors/${id}/images/${view}`, {
+      method: "PUT",
+      formData: fd,
+    });
+  },
+  deleteViewImage: (id: number, view: TshirtViewType) =>
+    requestFull<{ deleted: boolean }>(`/admin/tshirt-colors/${id}/images/${view}`, {
+      method: "DELETE",
+    }),
+};
+
+export const logoColorsApi = {
+  adminList: () => request<AdminLogoColor[]>("/admin/logo-colors"),
+  create: (input: LogoColorInput) =>
+    requestFull<AdminLogoColor>("/admin/logo-colors", { method: "POST", body: input }),
+  update: (id: number, input: Partial<LogoColorInput>) =>
+    requestFull<AdminLogoColor>(`/admin/logo-colors/${id}`, { method: "PUT", body: input }),
+  toggleStatus: (id: number, is_active: boolean) =>
+    requestFull<AdminLogoColor>(`/admin/logo-colors/${id}/status`, {
+      method: "PATCH",
+      body: { is_active },
+    }),
+  remove: (id: number) =>
+    requestFull<{ id: number; is_deleted: boolean; is_active: boolean }>(
+      `/admin/logo-colors/${id}`,
+      { method: "DELETE" },
+    ),
+};
+
+export const tippingAdminApi = {
+  getGlobal: () => request<AdminTippingGlobalSettings>("/admin/tipping/settings"),
+  updateGlobal: (input: Partial<AdminTippingGlobalSettings>) =>
+    requestFull<AdminTippingGlobalSettings>("/admin/tipping/settings", {
+      method: "PUT",
+      body: input,
+    }),
+  listColors: (includeDeleted = false) =>
+    request<AdminTippingColor[]>(
+      `/admin/tipping/colors${includeDeleted ? "?includeDeleted=true" : ""}`,
+    ),
+  createColor: (input: AdminTippingColorInput) =>
+    requestFull<AdminTippingColor>("/admin/tipping/colors", {
+      method: "POST",
+      body: input,
+    }),
+  updateColor: (id: number, input: Partial<AdminTippingColorInput>) =>
+    requestFull<AdminTippingColor>(`/admin/tipping/colors/${id}`, {
+      method: "PUT",
+      body: input,
+    }),
+  toggleColorStatus: (id: number, is_active: boolean) =>
+    requestFull<AdminTippingColor>(`/admin/tipping/colors/${id}/status`, {
+      method: "PATCH",
+      body: { is_active },
+    }),
+  removeColor: (id: number) =>
+    requestFull<{ id: number; is_deleted: boolean; is_active: boolean }>(
+      `/admin/tipping/colors/${id}`,
+      { method: "DELETE" },
+    ),
+  listProducts: () => request<AdminProductTippingConfig[]>("/admin/tipping/products"),
+  upsertProduct: (productId: string, input: Partial<AdminProductTippingConfig>) =>
+    requestFull<AdminProductTippingConfig>(
+      `/admin/tipping/products/${encodeURIComponent(productId)}`,
+      { method: "PUT", body: input },
+    ),
+  uploadProductAsset: (
+    productId: string,
+    assetType:
+      | "front_mockup"
+      | "back_mockup"
+      | "front_collar_mask"
+      | "back_collar_mask"
+      | "left_sleeve_mask"
+      | "right_sleeve_mask",
+    file: File,
+  ) => {
+    const fd = new FormData();
+    fd.append("assetType", assetType);
+    fd.append("file", file);
+    return requestFull<AdminProductTippingConfig>(
+      `/admin/tipping/products/${encodeURIComponent(productId)}/assets`,
+      { method: "POST", formData: fd },
+    );
   },
 };
 

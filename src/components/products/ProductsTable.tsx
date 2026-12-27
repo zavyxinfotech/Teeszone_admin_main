@@ -20,6 +20,9 @@ import { isVirtualCollection, type AdminProduct } from "@/lib/types";
 const toInput = (p: AdminProduct) => ({
   name: p.name,
   slug: p.slug,
+  sku: p.sku || undefined,
+  inventory: p.inventory ?? 100,
+  customizable: p.customizable ?? true,
   description: p.description,
   fit: p.fit,
   fabric: p.fabric,
@@ -36,6 +39,10 @@ const toInput = (p: AdminProduct) => ({
   megaSale: !!p.megaSale,
   isActive: p.isActive,
   sortOrder: p.sortOrder,
+  ordersDelivered: p.ordersDelivered,
+  sizeChartImage: p.sizeChartImage ?? undefined,
+  seoTitle: p.seoTitle ?? undefined,
+  seoDescription: p.seoDescription ?? undefined,
 });
 
 export function ProductsTable() {
@@ -74,7 +81,7 @@ export function ProductsTable() {
               <div className="min-w-0">
                 <p className="truncate font-medium hover:text-primary">{p.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {p.fabric} · {p.gsm} GSM · {p.colors.length} colors
+                  {p.fabric} · {p.gsm} GSM · {p.colors.length} colors{p.sku ? ` · SKU: ${p.sku}` : ""}{p.inventory != null ? ` · Qty: ${p.inventory}` : ""}
                 </p>
               </div>
             </Link>

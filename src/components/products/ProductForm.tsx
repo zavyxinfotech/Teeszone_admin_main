@@ -21,21 +21,26 @@ import { formatINR, offPct, slugify } from "@/lib/format";
 import { isVirtualCollection, type AdminProduct, type ProductInput } from "@/lib/types";
 import { Product3DModelsCard } from "./Product3DModelsCard";
 
-type ColorSlotKey = "backImage" | "chestImage" | "detailImage" | "image4" | "image5";
+type ColorSlotKey = "backImage" | "leftImage" | "rightImage" | "chestImage" | "detailImage" | "image4" | "image5";
 
 const IMAGE_SLOTS = [
   { key: "image", label: "1. Main Front Image", shortLabel: "1. Front", desc: "Default product cover image", required: true },
-  { key: "backImage", label: "2. Ref Image 1: Back View", shortLabel: "2. Back", desc: "Back angle perspective" },
-  { key: "chestImage", label: "3. Ref Image 2: Chest View", shortLabel: "3. Chest", desc: "Close-up chest / logo print view" },
-  { key: "detailImage", label: "4. Ref Image 3: Detail View", shortLabel: "4. Detail", desc: "Stitching / collar / hem details" },
-  { key: "image4", label: "5. Ref Image 4: Fit / Model View", shortLabel: "5. Model", desc: "Model lifestyle / body fit view" },
-  { key: "image5", label: "6. Ref Image 5: Zoom / Fabric View", shortLabel: "6. Fabric", desc: "High-res fabric texture / zoom" },
+  { key: "backImage", label: "2. Back View", shortLabel: "2. Back", desc: "Back angle perspective" },
+  { key: "leftImage", label: "3. Left Hand View", shortLabel: "3. Left Hand", desc: "Left hand customization view" },
+  { key: "rightImage", label: "4. Right Hand View", shortLabel: "4. Right Hand", desc: "Right hand customization view" },
+  { key: "chestImage", label: "5. Ref: Chest View", shortLabel: "5. Chest", desc: "Close-up chest / logo print view" },
+  { key: "detailImage", label: "6. Ref: Detail View", shortLabel: "6. Detail", desc: "Stitching / collar / hem details" },
+  { key: "image4", label: "7. Ref: Model View", shortLabel: "7. Model", desc: "Model lifestyle / body fit view" },
+  { key: "image5", label: "8. Ref: Zoom View", shortLabel: "8. Fabric", desc: "High-res fabric texture / zoom" },
 ] as const;
 
 // Mirrors backend products.schema.ts upsertBody 1:1.
 const schema = z.object({
   name: z.string().min(1, "Required"),
   slug: z.string().min(1, "Required").regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "kebab-case only"),
+  sku: z.string().max(120).optional().nullable(),
+  inventory: z.number({ invalid_type_error: "Required" }).int().min(0),
+  customizable: z.boolean(),
   description: z.string().min(1, "Required"),
   fit: z.string().min(1, "Required"),
   fabric: z.string().min(1, "Required"),
@@ -49,15 +54,16 @@ const schema = z.object({
       z.object({
         name: z.string().min(1, "Required"),
         hex: z.string().min(1, "Required"),
-        image: z.string().min(1, "Required"),
+        image: z.string(),
         backImage: z.string().optional(),
+        leftImage: z.string().optional(),
+        rightImage: z.string().optional(),
         chestImage: z.string().optional(),
         detailImage: z.string().optional(),
         image4: z.string().optional(),
         image5: z.string().optional(),
       }),
-    )
-    .min(1, "Add at least one color"),
+    ),
   qtyDiscounts: z.array(
     z.object({
       minQty: z.number({ invalid_type_error: "Required" }).int().positive(),
@@ -72,6 +78,16 @@ const schema = z.object({
   sortOrder: z.number({ invalid_type_error: "Required" }).int(),
   ordersDelivered: z.number({ invalid_type_error: "Must be a number" }).int().nonnegative().optional(),
   sizeChartImage: z.string().optional(),
+  seoTitle: z.string().max(255).optional().nullable(),
+  seoDescription: z.string().optional().nullable(),
+}).superRefine((val, ctx) => {
+  if (val.isActive && (!val.colors.length || !val.colors[0]?.image?.trim())) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["colors"],
+      message: "Active products require at least one color with a main image",
+    });
+  }
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -81,6 +97,9 @@ const SIZE_PRESETS = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"];
 const defaults: FormValues = {
   name: "",
   slug: "",
+  sku: "",
+  inventory: 100,
+  customizable: true,
   description: "",
   fit: "",
   fabric: "",
@@ -89,7 +108,7 @@ const defaults: FormValues = {
   price: 0,
   sizes: ["S", "M", "L", "XL", "XXL"],
   features: [],
-  colors: [{ name: "", hex: "#222222", image: "" }],
+  colors: [{ name: "", hex: "#222222", image: "", backImage: "", leftImage: "", rightImage: "" }],
   qtyDiscounts: [
     { minQty: 25, offPct: 5 },
     { minQty: 50, offPct: 10 },
@@ -103,11 +122,16 @@ const defaults: FormValues = {
   sortOrder: 0,
   ordersDelivered: 850,
   sizeChartImage: "",
+  seoTitle: "",
+  seoDescription: "",
 };
 
 export const productToValues = (p: AdminProduct, duplicate = false): FormValues => ({
   name: duplicate ? `${p.name} (copy)` : p.name,
   slug: duplicate ? `${p.slug}-copy` : p.slug,
+  sku: duplicate ? (p.sku ? `${p.sku}-COPY` : "") : (p.sku || ""),
+  inventory: p.inventory ?? 100,
+  customizable: p.customizable ?? true,
   description: p.description,
   fit: p.fit,
   fabric: p.fabric,
@@ -126,6 +150,8 @@ export const productToValues = (p: AdminProduct, duplicate = false): FormValues 
   sortOrder: p.sortOrder,
   ordersDelivered: p.ordersDelivered != null ? p.ordersDelivered : 850,
   sizeChartImage: p.sizeChartImage || "",
+  seoTitle: p.seoTitle || "",
+  seoDescription: p.seoDescription || "",
 });
 
 export function ProductForm({ product, initial }: { product?: AdminProduct; initial?: FormValues }) {
@@ -225,6 +251,12 @@ export function ProductForm({ product, initial }: { product?: AdminProduct; init
               <FormRow label="Fit" htmlFor="fit" required error={errors.fit?.message} hint="One line shown in the FIT block">
                 <Input id="fit" {...register("fit")} placeholder="Regular fit, true to size" />
               </FormRow>
+              <FormRow label="SKU" htmlFor="sku" error={errors.sku?.message} hint="Unique stock keeping unit">
+                <Input id="sku" {...register("sku")} placeholder="e.g. TZ-ECO-BLEND-001" />
+              </FormRow>
+              <FormRow label="Inventory (Stock Qty)" htmlFor="inventory" error={errors.inventory?.message}>
+                <Input id="inventory" type="number" min="0" {...register("inventory", { valueAsNumber: true })} />
+              </FormRow>
               <FormRow label="Description" htmlFor="description" required error={errors.description?.message} className="sm:col-span-2">
                 <Textarea id="description" rows={4} {...register("description")} />
               </FormRow>
@@ -234,6 +266,12 @@ export function ProductForm({ product, initial }: { product?: AdminProduct; init
                   name="features"
                   render={({ field }) => <TagInput value={field.value} onChange={field.onChange} placeholder="e.g. Bio-washed, pre-shrunk" />}
                 />
+              </FormRow>
+              <FormRow label="SEO Title" htmlFor="seoTitle" error={errors.seoTitle?.message} hint="Optional search & browser title override" className="sm:col-span-2">
+                <Input id="seoTitle" {...register("seoTitle")} placeholder="e.g. Men's Polo Half Sleeve T-Shirt (240 GSM) | ..." />
+              </FormRow>
+              <FormRow label="SEO Description" htmlFor="seoDescription" error={errors.seoDescription?.message} hint="Optional meta description for search engines" className="sm:col-span-2">
+                <Textarea id="seoDescription" rows={2} {...register("seoDescription")} />
               </FormRow>
             </CardContent>
           </Card>
@@ -333,7 +371,7 @@ export function ProductForm({ product, initial }: { product?: AdminProduct; init
                         variant="ghost"
                         size="icon-xs"
                         aria-label="Remove color"
-                        disabled={colors.fields.length === 1}
+                        disabled={watch("isActive") && colors.fields.length <= 1}
                         onClick={() => colors.remove(i)}
                         className="text-muted-foreground hover:text-destructive"
                       >
@@ -377,7 +415,7 @@ export function ProductForm({ product, initial }: { product?: AdminProduct; init
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                      <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
                         {IMAGE_SLOTS.map((slot, sIdx) => {
                           const val = watch(`colors.${i}.${slot.key}` as any) || "";
                           const isMain = slot.key === "image";
@@ -458,14 +496,16 @@ export function ProductForm({ product, initial }: { product?: AdminProduct; init
                         )}
                       </div>
 
-                      {/* Slots 2 to 6: Reference Views with "Set as Main" Button */}
+                      {/* Slots 2 to 8: 4-View Customizer & Reference Views with "Set as Main" Button */}
                       {(
                         [
-                          { key: "backImage", label: "2. Ref Image 1: Back View (Optional)" },
-                          { key: "chestImage", label: "3. Ref Image 2: Chest View (Optional)" },
-                          { key: "detailImage", label: "4. Ref Image 3: Detail View (Optional)" },
-                          { key: "image4", label: "5. Ref Image 4: Fit / Model View (Optional)" },
-                          { key: "image5", label: "6. Ref Image 5: Zoom / Fabric View (Optional)" },
+                          { key: "backImage", label: "2. Back View (Optional)" },
+                          { key: "leftImage", label: "3. Left Hand View (Optional)" },
+                          { key: "rightImage", label: "4. Right Hand View (Optional)" },
+                          { key: "chestImage", label: "5. Ref Image: Chest View (Optional)" },
+                          { key: "detailImage", label: "6. Ref Image: Detail View (Optional)" },
+                          { key: "image4", label: "7. Ref Image: Fit / Model View (Optional)" },
+                          { key: "image5", label: "8. Ref Image: Zoom / Fabric View (Optional)" },
                         ] as const
                       ).map((slot) => {
                         const hasVal = Boolean(watch(`colors.${i}.${slot.key}`));
@@ -502,7 +542,7 @@ export function ProductForm({ product, initial }: { product?: AdminProduct; init
                   </div>
                 );
               })}
-              <Button type="button" variant="outline" onClick={() => colors.append({ name: "", hex: "#222222", image: "", backImage: "", chestImage: "", detailImage: "", image4: "", image5: "" })}>
+              <Button type="button" variant="outline" onClick={() => colors.append({ name: "", hex: "#222222", image: "", backImage: "", leftImage: "", rightImage: "", chestImage: "", detailImage: "", image4: "", image5: "" })}>
                 <Plus /> Add color
               </Button>
             </CardContent>
@@ -563,7 +603,20 @@ export function ProductForm({ product, initial }: { product?: AdminProduct; init
                   <label className="flex items-center justify-between gap-3 text-sm">
                     <span>
                       <span className="font-medium">Active</span>
-                      <span className="block text-xs text-muted-foreground">Hidden products stay editable but don&apos;t appear on the store.</span>
+                      <span className="block text-xs text-muted-foreground">Hidden products stay editable as Drafts and don&apos;t appear on the store.</span>
+                    </span>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                  </label>
+                )}
+              />
+              <Controller
+                control={control}
+                name="customizable"
+                render={({ field }) => (
+                  <label className="flex items-center justify-between gap-3 text-sm">
+                    <span>
+                      <span className="font-medium">Customization Enabled</span>
+                      <span className="block text-xs text-muted-foreground">Allow 4-side logo &amp; tipping studio on storefront.</span>
                     </span>
                     <Switch checked={field.value} onCheckedChange={field.onChange} />
                   </label>
