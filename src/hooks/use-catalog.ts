@@ -1,9 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { collectionsApi, customization3DApi, fabricsApi, homeContentApi, likesApi, logoColorsApi, productsApi, reviewsApi, tippingAdminApi, tshirtColorsApi } from "@/lib/api";
+import { collectionsApi, customization3DApi, customizationFontsApi, fabricsApi, homeContentApi, likesApi, logoColorsApi, productsApi, reviewsApi, tippingAdminApi, tshirtColorsApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { AdminProductTippingConfig, AdminTippingColorInput, AdminTippingGlobalSettings, CollectionInput, CustomizationColorModel, FabricInput, HomeContent, LogoColorInput, ProductColorModelInput, ProductInput, ReviewInput, TshirtColorUpdateInput, TshirtViewType } from "@/lib/types";
+import type { AdminCustomizationFontInput, AdminProductTippingConfig, AdminTippingColorInput, AdminTippingGlobalSettings, CollectionInput, CustomizationColorModel, FabricInput, HomeContent, LogoColorInput, ProductColorModelInput, ProductInput, ReviewInput, TshirtColorUpdateInput, TshirtViewType } from "@/lib/types";
 import { useApiMutation } from "./use-api-mutation";
 
 export const keys = {
@@ -16,6 +16,7 @@ export const keys = {
   tippingGlobal: ["tipping-global"] as const,
   tippingColors: ["tipping-colors"] as const,
   tippingProducts: ["tipping-products"] as const,
+  customizationFonts: ["customization-fonts"] as const,
   fabrics: ["fabrics"] as const,
   reviews: ["reviews"] as const,
   homeContent: ["home-content"] as const,
@@ -338,3 +339,43 @@ export const useUploadTippingAsset = () =>
     }) => tippingAdminApi.uploadProductAsset(productId, assetType, file),
     { invalidate: [keys.tippingProducts] },
   );
+
+export const useApplyGlobalEmbroideryAll = () =>
+  useApiMutation(() => tippingAdminApi.applyGlobalEmbroideryAll(), {
+    invalidate: [keys.tippingProducts, keys.tippingGlobal],
+  });
+
+export const useUploadMockupModelAsset = () =>
+  useApiMutation(
+    ({ scope, viewType, file }: { scope: string; viewType: TshirtViewType; file: File }) =>
+      tippingAdminApi.uploadMockupModelAsset(scope, viewType, file),
+    { invalidate: [keys.tippingGlobal, keys.tippingProducts] },
+  );
+
+// ---------- Customization Fonts ----------
+export function useCustomizationFonts() {
+  const enabled = useEnabled();
+  return useQuery({
+    queryKey: keys.customizationFonts,
+    queryFn: customizationFontsApi.adminList,
+    enabled,
+  });
+}
+
+export const useCreateCustomizationFont = (onSuccess?: () => void) =>
+  useApiMutation((input: AdminCustomizationFontInput) => customizationFontsApi.create(input), {
+    invalidate: [keys.customizationFonts],
+    onSuccess: () => onSuccess?.(),
+  });
+
+export const useToggleCustomizationFontStatus = () =>
+  useApiMutation(
+    ({ id, is_active }: { id: number; is_active: boolean }) =>
+      customizationFontsApi.toggleStatus(id, is_active),
+    { invalidate: [keys.customizationFonts] },
+  );
+
+export const useDeleteCustomizationFont = () =>
+  useApiMutation((id: number) => customizationFontsApi.remove(id), {
+    invalidate: [keys.customizationFonts],
+  });

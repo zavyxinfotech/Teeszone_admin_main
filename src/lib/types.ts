@@ -498,6 +498,62 @@ export interface AdminTippingGlobalSettings {
   default_collar_color: string;
   default_left_sleeve_color: string;
   default_right_sleeve_color: string;
+  embroidery_enabled?: boolean;
+  embroidery_min_qty?: number;
+  shared_mockup_config?: AdminSharedMockupConfig;
+}
+
+export interface AdminSharedMockupConfig {
+  use_shared_model_set: boolean;
+  default_color_slug: string;
+  front_model_url: string | null;
+  front_model_key: string | null;
+  back_model_url: string | null;
+  back_model_key: string | null;
+  left_model_url: string | null;
+  left_model_key: string | null;
+  right_model_url: string | null;
+  right_model_key: string | null;
+}
+
+export interface AdminProductMockupOverride {
+  use_override: boolean;
+  front_model_url: string | null;
+  front_model_key: string | null;
+  back_model_url: string | null;
+  back_model_key: string | null;
+  left_model_url: string | null;
+  left_model_key: string | null;
+  right_model_url: string | null;
+  right_model_key: string | null;
+}
+
+export type FontCategoryType = "Sans-serif" | "Serif" | "Display" | "Script" | "Monospace";
+
+export interface AdminCustomizationFont {
+  id: number;
+  font_name: string;
+  category: FontCategoryType;
+  css_stack: string;
+  font_source: "system" | "google" | "custom_url";
+  google_family: string | null;
+  font_file_url: string | null;
+  preview_sample: string;
+  display_order: number;
+  is_active: boolean;
+  is_deleted: boolean;
+}
+
+export interface AdminCustomizationFontInput {
+  font_name: string;
+  category: FontCategoryType;
+  css_stack?: string;
+  font_source?: "system" | "google" | "custom_url";
+  google_family?: string | null;
+  font_file_url?: string | null;
+  preview_sample?: string;
+  display_order?: number;
+  is_active?: boolean;
 }
 
 export interface AdminTippingColor {
@@ -559,6 +615,8 @@ export interface AdminProductTippingConfig {
   geometry_config?: Record<string, number> | null;
   overlay_assets?: Record<string, string | null> | null;
   logo_config?: ProductLogoConfig | null;
+  embroidery_min_qty_override?: number | null;
+  mockup_override_config?: AdminProductMockupOverride | null;
   thickness_min?: number;
   thickness_max?: number;
   is_published: boolean;

@@ -5,6 +5,8 @@
 
 import type {
   AdminCollection,
+  AdminCustomizationFont,
+  AdminCustomizationFontInput,
   AdminFabric,
   AdminLogoColor,
   AdminProduct,
@@ -264,6 +266,47 @@ export const tippingAdminApi = {
       { method: "POST", formData: fd },
     );
   },
+  applyGlobalEmbroideryAll: () =>
+    requestFull<{ updatedCount: number }>("/admin/tipping/embroidery/apply-global", {
+      method: "POST",
+      body: {},
+    }),
+  uploadMockupModelAsset: (
+    scope: string,
+    viewType: TshirtViewType,
+    file: File,
+  ) => {
+    const fd = new FormData();
+    fd.append("viewType", viewType);
+    fd.append("file", file);
+    return requestFull<{ url: string; s3Key: string }>(
+      `/admin/tipping/mockup-models/${encodeURIComponent(scope)}`,
+      { method: "POST", formData: fd },
+    );
+  },
+};
+
+export const customizationFontsApi = {
+  adminList: () => request<AdminCustomizationFont[]>("/admin/customization-fonts"),
+  create: (input: AdminCustomizationFontInput) =>
+    requestFull<AdminCustomizationFont>("/admin/customization-fonts", {
+      method: "POST",
+      body: input,
+    }),
+  update: (id: number, input: Partial<AdminCustomizationFontInput>) =>
+    requestFull<AdminCustomizationFont>(`/admin/customization-fonts/${id}`, {
+      method: "PUT",
+      body: input,
+    }),
+  toggleStatus: (id: number, is_active: boolean) =>
+    requestFull<AdminCustomizationFont>(`/admin/customization-fonts/${id}/status`, {
+      method: "PATCH",
+      body: { is_active },
+    }),
+  remove: (id: number) =>
+    requestFull<{ id: number; deleted: boolean }>(`/admin/customization-fonts/${id}`, {
+      method: "DELETE",
+    }),
 };
 
 export const collectionsApi = {

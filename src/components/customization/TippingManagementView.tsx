@@ -10,8 +10,9 @@ import {
   Sliders,
   Sparkles,
   Trash2,
+  Type as TypeIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -30,24 +31,35 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
+  useApplyGlobalEmbroideryAll,
+  useCreateCustomizationFont,
   useCreateTippingColor,
+  useCustomizationFonts,
+  useDeleteCustomizationFont,
   useDeleteTippingColor,
   useProducts,
   useTippingColors,
   useTippingGlobal,
   useTippingProducts,
+  useToggleCustomizationFontStatus,
   useToggleTippingColorStatus,
   useTshirtColors,
   useUpdateTippingColor,
   useUpdateTippingGlobal,
+  useUploadMockupModelAsset,
   useUploadTippingAsset,
   useUpsertTippingProduct,
 } from "@/hooks/use-catalog";
 import { API_URL } from "@/lib/api";
 import type {
+  AdminCustomizationFont,
+  AdminCustomizationFontInput,
+  AdminProductMockupOverride,
   AdminProductTippingConfig,
+  AdminSharedMockupConfig,
   AdminTippingColor,
   AdminTippingGlobalSettings,
+  FontCategoryType,
   ProductLogoConfig,
   TippingType,
   TshirtViewType,
@@ -211,10 +223,14 @@ function GlobalSettingsForm({
   initial,
   onSave,
   saving,
+  onApplyGlobalEmbroideryAll,
+  applyingAll,
 }: {
   initial: AdminTippingGlobalSettings;
   onSave: (v: Partial<AdminTippingGlobalSettings>) => Promise<void>;
   saving: boolean;
+  onApplyGlobalEmbroideryAll: () => Promise<void>;
+  applyingAll: boolean;
 }) {
   const [form, setForm] = useState<AdminTippingGlobalSettings>(initial);
 
@@ -284,6 +300,52 @@ function GlobalSettingsForm({
         </Button>
       </CardHeader>
       <CardContent className="space-y-3">
+        {/* Global Embroidery Quantity Threshold */}
+        <div className="rounded-lg border border-rose-200 bg-rose-50/40 p-3.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold">Global Embroidery Eligibility Rule</p>
+              <p className="text-xs text-muted-foreground">
+                Customers see &amp; can select Embroidery ONLY when selected quantity exceeds the threshold (qty &gt; threshold).
+              </p>
+            </div>
+            <Switch
+              checked={form.embroidery_enabled ?? true}
+              onCheckedChange={(checked) =>
+                setForm((prev) => ({ ...prev, embroidery_enabled: checked }))
+              }
+            />
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="w-56">
+              <FormRow label="Global Min Quantity Threshold (pcs)">
+                <Input
+                  type="number"
+                  min={0}
+                  max={100000}
+                  value={form.embroidery_min_qty ?? 100}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      embroidery_min_qty: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                />
+              </FormRow>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={applyingAll}
+              onClick={() => void onApplyGlobalEmbroideryAll()}
+            >
+              {applyingAll ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+              Apply Global Threshold to All Products
+            </Button>
+          </div>
+        </div>
+
         {toggleRows.map((row) => (
           <div
             key={row.key}
@@ -516,15 +578,18 @@ function ColorDialogForm({
 function ProductTippingEditor({
   productId,
   existingConfig,
+  globalEmbroideryMinQty,
   colors,
   onSave,
   onUploadAsset,
+  onUploadModelOverride,
   saving,
   uploadingAsset,
   onPreviewUpdate,
 }: {
   productId: string;
   existingConfig?: AdminProductTippingConfig;
+  globalEmbroideryMinQty: number;
   colors: AdminTippingColor[];
   onSave: (input: Partial<AdminProductTippingConfig>) => Promise<void>;
   onUploadAsset: (
@@ -537,6 +602,7 @@ function ProductTippingEditor({
       | "right_sleeve_mask",
     file: File
   ) => Promise<void>;
+  onUploadModelOverride: (viewType: TshirtViewType, file: File) => Promise<void>;
   saving: boolean;
   uploadingAsset: boolean;
   onPreviewUpdate: (p: Partial<PreviewState>) => void;
@@ -559,6 +625,18 @@ function ProductTippingEditor({
     sync_both_sleeves: existingConfig?.sync_both_sleeves ?? false,
     sync_front_back: existingConfig?.sync_front_back ?? true,
     allowed_color_ids: existingConfig?.allowed_color_ids ?? null,
+    embroidery_min_qty_override: existingConfig?.embroidery_min_qty_override ?? null,
+    mockup_override_config: existingConfig?.mockup_override_config ?? {
+      use_override: false,
+      front_model_url: null,
+      front_model_key: null,
+      back_model_url: null,
+      back_model_key: null,
+      left_model_url: null,
+      left_model_key: null,
+      right_model_url: null,
+      right_model_key: null,
+    },
     thickness_min: existingConfig?.thickness_min ?? 2,
     thickness_max: existingConfig?.thickness_max ?? 9,
     logo_config: {
@@ -991,6 +1069,113 @@ function ProductTippingEditor({
             />
           </FormRow>
         </div>
+
+        {/* Product Embroidery Quantity Override */}
+        <div className="pt-2 border-t flex flex-wrap items-end gap-3 text-xs">
+          <div className="w-64">
+            <FormRow label={`Embroidery Qty Threshold Override (Global: ${globalEmbroideryMinQty})`}>
+              <Input
+                type="number"
+                min={0}
+                max={100000}
+                placeholder={`Inheriting global (${globalEmbroideryMinQty} pcs)`}
+                value={
+                  form.embroidery_min_qty_override !== null &&
+                  form.embroidery_min_qty_override !== undefined
+                    ? String(form.embroidery_min_qty_override)
+                    : ""
+                }
+                onChange={(e) => {
+                  const raw = e.target.value.trim();
+                  setForm((p) => ({
+                    ...p,
+                    embroidery_min_qty_override: raw === "" ? null : Math.max(0, Number(raw) || 0),
+                  }));
+                }}
+              />
+            </FormRow>
+          </div>
+          {form.embroidery_min_qty_override !== null && form.embroidery_min_qty_override !== undefined && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setForm((p) => ({ ...p, embroidery_min_qty_override: null }))}
+              className="h-8 text-xs"
+            >
+              Reset to Global
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Product-Level Model Mockup Override (Optional; defaults to Shared AeroSoft Model Set) */}
+      <div className="rounded-lg border p-3 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <span className="text-xs font-semibold block">Custom Model Mockup Override</span>
+            <p className="text-[11px] text-muted-foreground">
+              Leave disabled to use the Shared AeroSoft Model Set automatically in the customization editor.
+            </p>
+          </div>
+          <Switch
+            checked={Boolean(form.mockup_override_config?.use_override)}
+            onCheckedChange={(v) =>
+              setForm((p) => ({
+                ...p,
+                mockup_override_config: {
+                  ...(p.mockup_override_config || {
+                    use_override: false,
+                    front_model_url: null,
+                    front_model_key: null,
+                    back_model_url: null,
+                    back_model_key: null,
+                    left_model_url: null,
+                    left_model_key: null,
+                    right_model_url: null,
+                    right_model_key: null,
+                  }),
+                  use_override: v,
+                },
+              }))
+            }
+          />
+        </div>
+        {form.mockup_override_config?.use_override && (
+          <div className="grid gap-2 sm:grid-cols-4">
+            {(["front", "back", "left", "right"] as TshirtViewType[]).map((v) => {
+              const overrideCfg = (form.mockup_override_config || {}) as AdminProductMockupOverride;
+              const fieldName = `${v}_model_url` as keyof AdminProductMockupOverride;
+              const url = resolveAssetUrl((overrideCfg[fieldName] as string | null) || null);
+              return (
+                <div key={`ov-${v}`} className="rounded border p-2 flex flex-col gap-1.5 text-xs">
+                  <span className="font-medium capitalize">{v} Model</span>
+                  {url && (
+                    <div className="h-16 rounded border bg-muted/20 flex items-center justify-center overflow-hidden">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={url} alt={v} className="max-h-full max-w-full object-contain" />
+                    </div>
+                  )}
+                  <label className="inline-flex items-center justify-center gap-1 rounded border px-2 py-1 text-[11px] cursor-pointer hover:bg-muted/40">
+                    <ImagePlus className="h-3 w-3" />
+                    <span>Upload</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/webp,image/jpeg"
+                      className="sr-only"
+                      disabled={uploadingAsset}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) void onUploadModelOverride(v, f);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* S3 Overlay & Mask Assets */}
@@ -1041,12 +1226,130 @@ function ProductTippingEditor({
   );
 }
 
+function SharedModelsPanel({
+  initial,
+  tshirtColors,
+  saving,
+  uploading,
+  onSave,
+  onUpload,
+}: {
+  initial: AdminSharedMockupConfig;
+  tshirtColors: Array<{ color_name: string; color_slug: string }>;
+  saving: boolean;
+  uploading: boolean;
+  onSave: (cfg: AdminSharedMockupConfig) => Promise<void>;
+  onUpload: (viewType: TshirtViewType, file: File) => Promise<void>;
+}) {
+  const [cfg, setCfg] = useState<AdminSharedMockupConfig>(initial);
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <CardTitle className="text-base">Shared AeroSoft Customization Model Set</CardTitle>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Applies the same AeroSoft model images inside the customization editor across all customizable products without altering product listing/detail galleries.
+          </p>
+        </div>
+        <Button
+          onClick={() => void onSave(cfg)}
+          disabled={saving}
+          className="bg-[#80011F] hover:bg-[#660118] text-white"
+        >
+          {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Save className="mr-1.5 h-4 w-4" />}
+          Save Shared Models
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between rounded-lg border px-3.5 py-2.5">
+          <div>
+            <p className="text-sm font-medium">Use Shared AeroSoft Model Set for All Customizable Products</p>
+            <p className="text-xs text-muted-foreground">
+              Men&apos;s, Women&apos;s, Kids&apos;, Hoodies, PrimoKnit, EcoBlend, AeroPiq, and AeroSoft share this studio model set.
+            </p>
+          </div>
+          <Switch
+            checked={cfg.use_shared_model_set}
+            onCheckedChange={(v) => setCfg((p) => ({ ...p, use_shared_model_set: v }))}
+          />
+        </div>
+
+        <FormRow label="Default Fallback Model Colour Slug">
+          <select
+            value={cfg.default_color_slug || "black"}
+            onChange={(e) => setCfg((p) => ({ ...p, default_color_slug: e.target.value }))}
+            className="w-full sm:w-64 rounded-md border px-3 py-1.5 text-sm bg-background"
+          >
+            {(tshirtColors.length > 0
+              ? tshirtColors
+              : [
+                  { color_name: "Black", color_slug: "black" },
+                  { color_name: "Aluminium", color_slug: "aluminium" },
+                  { color_name: "Arrow Red", color_slug: "arrow-red" },
+                  { color_name: "Beige", color_slug: "beige" },
+                ]
+            ).map((c) => (
+              <option key={c.color_slug} value={c.color_slug}>
+                {c.color_name} ({c.color_slug})
+              </option>
+            ))}
+          </select>
+        </FormRow>
+
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {(["front", "back", "left", "right"] as TshirtViewType[]).map((v) => {
+            const urlKey = `${v}_model_url` as keyof AdminSharedMockupConfig;
+            const rawUrl = (cfg[urlKey] as string | null) || "";
+            const previewUrl = resolveAssetUrl(rawUrl);
+            return (
+              <div key={v} className="rounded-lg border p-3 space-y-2 text-xs">
+                <span className="font-semibold capitalize block">{v} Model View</span>
+                <div className="h-28 rounded border bg-muted/20 flex items-center justify-center overflow-hidden">
+                  {previewUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={previewUrl} alt={`Shared ${v}`} className="max-h-full max-w-full object-contain" />
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground">No image</span>
+                  )}
+                </div>
+                <Input
+                  value={rawUrl}
+                  onChange={(e) => setCfg((p) => ({ ...p, [urlKey]: e.target.value || null }))}
+                  placeholder={`/customization/tshirts/black/${v}.png`}
+                  className="h-7 text-[11px]"
+                />
+                <label className="inline-flex w-full items-center justify-center gap-1.5 rounded border px-2 py-1 text-xs cursor-pointer hover:bg-muted/40">
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  <span>{uploading ? "Uploading..." : "Upload to S3"}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/webp,image/jpeg"
+                    className="sr-only"
+                    disabled={uploading}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void onUpload(v, f);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function TippingManagementView() {
   const { data: globalSettings, isLoading: loadingGlobal } = useTippingGlobal();
   const { data: colors = [], isLoading: loadingColors } = useTippingColors();
   const { data: productConfigs = [] } = useTippingProducts();
   const { data: products = [] } = useProducts();
   const { data: tshirtColors = [] } = useTshirtColors();
+  const { data: customFonts = [], isLoading: loadingFonts } = useCustomizationFonts();
 
   const updateGlobal = useUpdateTippingGlobal();
   const createColor = useCreateTippingColor();
@@ -1055,12 +1358,28 @@ export function TippingManagementView() {
   const deleteColor = useDeleteTippingColor();
   const upsertProduct = useUpsertTippingProduct();
   const uploadAsset = useUploadTippingAsset();
+  const applyGlobalEmbroidery = useApplyGlobalEmbroideryAll();
+  const uploadMockupModel = useUploadMockupModelAsset();
+  const createFont = useCreateCustomizationFont();
+  const toggleFontStatus = useToggleCustomizationFontStatus();
+  const deleteFont = useDeleteCustomizationFont();
 
-  const [tab, setTab] = useState<"global" | "colors" | "defaults" | "products">(() => {
+  const [tab, setTab] = useState<"global" | "colors" | "defaults" | "products" | "models" | "fonts">(() => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("product")) {
       return "products";
     }
     return "global";
+  });
+  const [fontSearch, setFontSearch] = useState("");
+  const [fontCatFilter, setFontCatFilter] = useState<string>("All");
+  const [newFont, setNewFont] = useState<AdminCustomizationFontInput>({
+    font_name: "",
+    category: "Sans-serif",
+    font_source: "google",
+    google_family: "",
+    font_file_url: "",
+    display_order: 100,
+    is_active: true,
   });
   const [selectedProductId, setSelectedProductId] = useState<string>(() => {
     if (typeof window !== "undefined") {
@@ -1134,10 +1453,12 @@ export function TippingManagementView() {
           <div className="flex flex-wrap gap-1.5 border-b pb-3">
             {(
               [
-                { id: "global", label: "Global Tipping Rules" },
+                { id: "global", label: "Global & Embroidery Rules" },
                 { id: "colors", label: "Tipping Colours" },
                 { id: "defaults", label: "Collar & Sleeve Defaults" },
-                { id: "products", label: "Product Config & S3 Masks" },
+                { id: "products", label: "Product Overrides & Crop" },
+                { id: "models", label: "Shared AeroSoft Models" },
+                { id: "fonts", label: `Font Library (${customFonts.filter((f) => f.is_active).length})` },
               ] as const
             ).map((t) => (
               <Button
@@ -1157,9 +1478,14 @@ export function TippingManagementView() {
               key={`global-${JSON.stringify(globalSettings)}`}
               initial={globalSettings}
               saving={updateGlobal.isPending}
+              applyingAll={applyGlobalEmbroidery.isPending}
+              onApplyGlobalEmbroideryAll={async () => {
+                const r = await applyGlobalEmbroidery.mutateAsync();
+                toast.success(`Global embroidery threshold applied (${r.data?.updatedCount ?? 0} product overrides cleared).`);
+              }}
               onSave={async (v) => {
                 await updateGlobal.mutateAsync(v);
-                toast.success("Global tipping rules saved.");
+                toast.success("Global rules saved.");
               }}
             />
           )}
@@ -1284,12 +1610,13 @@ export function TippingManagementView() {
                     key={`${effectiveProductId}-${existingProductConfig?.id ?? "new"}`}
                     productId={effectiveProductId}
                     existingConfig={existingProductConfig}
+                    globalEmbroideryMinQty={globalSettings?.embroidery_min_qty ?? 100}
                     colors={colors.filter((c) => c.is_active)}
                     saving={upsertProduct.isPending}
-                    uploadingAsset={uploadAsset.isPending}
+                    uploadingAsset={uploadAsset.isPending || uploadMockupModel.isPending}
                     onSave={async (input) => {
                       await upsertProduct.mutateAsync({ productId: effectiveProductId, input });
-                      toast.success("Product tipping configuration saved.");
+                      toast.success("Product configuration saved.");
                     }}
                     onUploadAsset={async (assetType, file) => {
                       await uploadAsset.mutateAsync({
@@ -1299,12 +1626,171 @@ export function TippingManagementView() {
                       });
                       toast.success("Tipping mask asset uploaded to S3.");
                     }}
+                    onUploadModelOverride={async (viewType, file) => {
+                      await uploadMockupModel.mutateAsync({
+                        scope: effectiveProductId,
+                        viewType,
+                        file,
+                      });
+                      toast.success(`Product ${viewType} model uploaded to S3.`);
+                    }}
                     onPreviewUpdate={(patch) =>
                       setPreviewState((prev) => ({ ...prev, ...patch }))
                     }
                   />
                 ) : (
                   <p className="text-xs text-muted-foreground">No products found.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {tab === "models" && globalSettings && (
+            <SharedModelsPanel
+              key={`shared-models-${JSON.stringify(globalSettings.shared_mockup_config || {})}`}
+              initial={globalSettings.shared_mockup_config || {
+                use_shared_model_set: true,
+                default_color_slug: "black",
+                front_model_url: "/customization/tshirts/black/front.png",
+                front_model_key: null,
+                back_model_url: "/customization/tshirts/black/back.png",
+                back_model_key: null,
+                left_model_url: "/customization/tshirts/black/left.png",
+                left_model_key: null,
+                right_model_url: "/customization/tshirts/black/right.png",
+                right_model_key: null,
+              }}
+              tshirtColors={tshirtColors}
+              saving={updateGlobal.isPending}
+              uploading={uploadMockupModel.isPending}
+              onSave={async (cfg) => {
+                await updateGlobal.mutateAsync({ shared_mockup_config: cfg });
+                toast.success("Shared AeroSoft model settings saved.");
+              }}
+              onUpload={async (viewType, file) => {
+                await uploadMockupModel.mutateAsync({ scope: "global", viewType, file });
+                toast.success(`Shared ${viewType} model image uploaded to S3.`);
+              }}
+            />
+          )}
+
+          {tab === "fonts" && (
+            <Card>
+              <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <TypeIcon className="h-4 w-4 text-[#80011F]" />
+                  Customization Font Library ({customFonts.length})
+                </CardTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    value={fontSearch}
+                    onChange={(e) => setFontSearch(e.target.value)}
+                    placeholder="Search font name..."
+                    className="h-8 w-44 text-xs"
+                  />
+                  <select
+                    value={fontCatFilter}
+                    onChange={(e) => setFontCatFilter(e.target.value)}
+                    className="h-8 rounded-md border px-2 text-xs bg-background"
+                  >
+                    {["All", "Sans-serif", "Serif", "Display", "Script", "Monospace"].map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="rounded-lg border p-3 bg-muted/20 space-y-2">
+                  <span className="text-xs font-semibold block">Add Font Family</span>
+                  <div className="grid gap-2 sm:grid-cols-5">
+                    <Input
+                      placeholder="Font Name (e.g. Bebas Neue)"
+                      value={newFont.font_name}
+                      onChange={(e) => setNewFont((p) => ({ ...p, font_name: e.target.value }))}
+                      className="h-8 text-xs"
+                    />
+                    <select
+                      value={newFont.category}
+                      onChange={(e) => setNewFont((p) => ({ ...p, category: e.target.value as FontCategoryType }))}
+                      className="h-8 rounded-md border px-2 text-xs bg-background"
+                    >
+                      {(["Sans-serif", "Serif", "Display", "Script", "Monospace"] as FontCategoryType[]).map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                    <Input
+                      placeholder="Google Family (optional)"
+                      value={newFont.google_family || ""}
+                      onChange={(e) => setNewFont((p) => ({ ...p, google_family: e.target.value }))}
+                      className="h-8 text-xs"
+                    />
+                    <Input
+                      placeholder="Custom Font URL (optional)"
+                      value={newFont.font_file_url || ""}
+                      onChange={(e) => setNewFont((p) => ({ ...p, font_file_url: e.target.value }))}
+                      className="h-8 text-xs"
+                    />
+                    <Button
+                      size="sm"
+                      disabled={createFont.isPending || !newFont.font_name.trim()}
+                      onClick={async () => {
+                        await createFont.mutateAsync({
+                          ...newFont,
+                          font_source: newFont.font_file_url ? "custom_url" : "google",
+                        });
+                        setNewFont((p) => ({ ...p, font_name: "", google_family: "", font_file_url: "" }));
+                        toast.success("Font family added.");
+                      }}
+                      className="h-8 bg-[#80011F] hover:bg-[#660118] text-white"
+                    >
+                      <Plus className="mr-1 h-3.5 w-3.5" />
+                      Add Font
+                    </Button>
+                  </div>
+                </div>
+
+                {loadingFonts ? (
+                  <div className="p-6 flex justify-center">
+                    <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  <div className="divide-y rounded-lg border max-h-[420px] overflow-y-auto">
+                    {customFonts
+                      .filter(
+                        (f: AdminCustomizationFont) =>
+                          (fontCatFilter === "All" || f.category === fontCatFilter) &&
+                          (!fontSearch.trim() || f.font_name.toLowerCase().includes(fontSearch.toLowerCase()))
+                      )
+                      .map((f: AdminCustomizationFont) => (
+                        <div key={f.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="font-semibold truncate">{f.font_name}</span>
+                            <Badge variant="outline" className="text-[10px]">{f.category}</Badge>
+                            <span className="text-muted-foreground hidden sm:inline">{f.font_source}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              checked={f.is_active}
+                              onCheckedChange={async (checked) => {
+                                await toggleFontStatus.mutateAsync({ id: f.id, is_active: checked });
+                                toast.success(`${f.font_name} ${checked ? "enabled" : "disabled"}.`);
+                              }}
+                            />
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={async () => {
+                                await deleteFont.mutateAsync(f.id);
+                                toast.success(`${f.font_name} removed.`);
+                              }}
+                              className="h-7 w-7 text-destructive"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
                 )}
               </CardContent>
             </Card>
