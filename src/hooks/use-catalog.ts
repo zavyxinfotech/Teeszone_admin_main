@@ -55,6 +55,7 @@ export const useCreateProduct = (onSuccess?: (id: string) => void) =>
 export const useUpdateProduct = (onSuccess?: () => void) =>
   useApiMutation(({ id, input }: { id: string; input: ProductInput }) => productsApi.update(id, input), {
     invalidate: [keys.products, keys.collections, keys.dashboard],
+    invalidateFor: ({ id }) => [keys.product(id)],
     onSuccess: () => onSuccess?.(),
   });
 export const useDeleteProduct = () =>

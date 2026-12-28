@@ -39,7 +39,7 @@ const toInput = (p: AdminProduct) => ({
   megaSale: !!p.megaSale,
   isActive: p.isActive,
   sortOrder: p.sortOrder,
-  ordersDelivered: p.ordersDelivered,
+  ordersDelivered: p.ordersDelivered ?? 850,
   sizeChartImage: p.sizeChartImage ?? undefined,
   seoTitle: p.seoTitle ?? undefined,
   seoDescription: p.seoDescription ?? undefined,

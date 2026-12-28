@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ImageIcon, Plus, Star, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,14 +55,14 @@ const schema = z.object({
       z.object({
         name: z.string().min(1, "Required"),
         hex: z.string().min(1, "Required"),
-        image: z.string(),
-        backImage: z.string().optional(),
-        leftImage: z.string().optional(),
-        rightImage: z.string().optional(),
-        chestImage: z.string().optional(),
-        detailImage: z.string().optional(),
-        image4: z.string().optional(),
-        image5: z.string().optional(),
+        image: z.string().nullable().optional(),
+        backImage: z.string().nullable().optional(),
+        leftImage: z.string().nullable().optional(),
+        rightImage: z.string().nullable().optional(),
+        chestImage: z.string().nullable().optional(),
+        detailImage: z.string().nullable().optional(),
+        image4: z.string().nullable().optional(),
+        image5: z.string().nullable().optional(),
       }),
     ),
   qtyDiscounts: z.array(
@@ -77,7 +78,7 @@ const schema = z.object({
   isActive: z.boolean(),
   sortOrder: z.number({ invalid_type_error: "Required" }).int(),
   ordersDelivered: z.number({ invalid_type_error: "Must be a number" }).int().nonnegative().optional(),
-  sizeChartImage: z.string().optional(),
+  sizeChartImage: z.string().nullable().optional(),
   seoTitle: z.string().max(255).optional().nullable(),
   seoDescription: z.string().optional().nullable(),
 }).superRefine((val, ctx) => {
@@ -140,7 +141,18 @@ export const productToValues = (p: AdminProduct, duplicate = false): FormValues 
   price: p.price,
   sizes: p.sizes,
   features: p.features,
-  colors: p.colors,
+  colors: p.colors.map((c) => ({
+    name: c.name,
+    hex: c.hex,
+    image: c.image || "",
+    backImage: c.backImage || "",
+    leftImage: c.leftImage || "",
+    rightImage: c.rightImage || "",
+    chestImage: c.chestImage || "",
+    detailImage: c.detailImage || "",
+    image4: c.image4 || "",
+    image5: c.image5 || "",
+  })),
   qtyDiscounts: p.qtyDiscounts,
   collections: p.collections.filter((c) => !isVirtualCollection(c)),
   isNew: !!p.isNew,
@@ -198,13 +210,39 @@ export function ProductForm({ product, initial }: { product?: AdminProduct; init
 
   const busy = create.isPending || update.isPending;
   const onSubmit = (values: FormValues) => {
-    const input: ProductInput = { ...values, qtyDiscounts: [...values.qtyDiscounts].sort((a, b) => a.minQty - b.minQty) };
+    const input: ProductInput = {
+      ...values,
+      sku: values.sku?.trim() || null,
+      sizeChartImage: values.sizeChartImage?.trim() || null,
+      seoTitle: values.seoTitle?.trim() || null,
+      seoDescription: values.seoDescription?.trim() || null,
+      colors: values.colors.map((c) => ({
+        name: c.name,
+        hex: c.hex,
+        image: c.image || "",
+        backImage: c.backImage || undefined,
+        leftImage: c.leftImage || undefined,
+        rightImage: c.rightImage || undefined,
+        chestImage: c.chestImage || undefined,
+        detailImage: c.detailImage || undefined,
+        image4: c.image4 || undefined,
+        image5: c.image5 || undefined,
+      })),
+      qtyDiscounts: [...values.qtyDiscounts].sort((a, b) => a.minQty - b.minQty),
+    };
     if (product) update.mutate({ id: product.id, input });
     else create.mutate(input);
   };
 
+  const onInvalid = (fieldErrors: Record<string, unknown>) => {
+    const firstKey = Object.keys(fieldErrors)[0];
+    toast.error("Please fix highlighted fields before saving", {
+      description: firstKey ? `Check field: ${firstKey}` : undefined,
+    });
+  };
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+    <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button asChild variant="ghost" size="sm">
           <Link href="/products">
@@ -489,7 +527,7 @@ export function ProductForm({ product, initial }: { product?: AdminProduct; init
                         <Controller
                           control={control}
                           name={`colors.${i}.image`}
-                          render={({ field }) => <ImageField value={field.value} onChange={field.onChange} />}
+                          render={({ field }) => <ImageField value={field.value || ""} onChange={field.onChange} />}
                         />
                         {errors.colors?.[i]?.image?.message && (
                           <p className="text-xs text-destructive">{errors.colors[i].image.message}</p>
