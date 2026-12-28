@@ -663,6 +663,15 @@ export function ProductForm({ product, initial }: { product?: AdminProduct; init
               <FormRow label="Position" htmlFor="sortOrder" error={errors.sortOrder?.message} hint="Lower numbers appear first">
                 <Input id="sortOrder" type="number" {...register("sortOrder", { valueAsNumber: true })} />
               </FormRow>
+              {product && (
+                <div className="pt-2 border-t">
+                  <Button asChild type="button" variant="outline" size="sm" className="w-full">
+                    <Link href={`/tipping?product=${encodeURIComponent(product.id)}`}>
+                      Configure Logo, Print Types &amp; Tipping Rules →
+                    </Link>
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 

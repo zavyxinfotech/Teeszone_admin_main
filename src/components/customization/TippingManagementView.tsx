@@ -11,7 +11,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
@@ -48,6 +48,7 @@ import type {
   AdminProductTippingConfig,
   AdminTippingColor,
   AdminTippingGlobalSettings,
+  ProductLogoConfig,
   TippingType,
   TshirtViewType,
 } from "@/lib/types";
@@ -558,6 +559,18 @@ function ProductTippingEditor({
     sync_both_sleeves: existingConfig?.sync_both_sleeves ?? false,
     sync_front_back: existingConfig?.sync_front_back ?? true,
     allowed_color_ids: existingConfig?.allowed_color_ids ?? null,
+    thickness_min: existingConfig?.thickness_min ?? 2,
+    thickness_max: existingConfig?.thickness_max ?? 9,
+    logo_config: {
+      logo_enabled: existingConfig?.logo_config?.logo_enabled ?? true,
+      bg_removal_enabled: existingConfig?.logo_config?.bg_removal_enabled ?? true,
+      crop_enabled: existingConfig?.logo_config?.crop_enabled ?? true,
+      allowed_formats: existingConfig?.logo_config?.allowed_formats ?? ["PNG", "JPG", "JPEG", "WEBP", "SVG"],
+      max_resolution_px: existingConfig?.logo_config?.max_resolution_px ?? 8000,
+      max_file_size_mb: existingConfig?.logo_config?.max_file_size_mb ?? 25,
+      embroidery_enabled: existingConfig?.logo_config?.embroidery_enabled ?? true,
+      printing_enabled: existingConfig?.logo_config?.printing_enabled ?? true,
+    },
     is_published: existingConfig?.is_published ?? true,
     geometry_config: existingConfig?.geometry_config ?? {
       collarOffsetX: 0,
@@ -610,6 +623,18 @@ function ProductTippingEditor({
   ];
 
   const allowedSet = new Set(form.allowed_color_ids || []);
+  const logoCfg: ProductLogoConfig = form.logo_config || {
+    logo_enabled: true,
+    bg_removal_enabled: true,
+    crop_enabled: true,
+    allowed_formats: ["PNG", "JPG", "JPEG", "WEBP", "SVG"],
+    max_resolution_px: 8000,
+    max_file_size_mb: 25,
+    embroidery_enabled: true,
+    printing_enabled: true,
+  };
+  const updateLogoCfg = (patch: Partial<ProductLogoConfig>) =>
+    setForm((p) => ({ ...p, logo_config: { ...logoCfg, ...patch } }));
 
   return (
     <div className="space-y-4">
@@ -842,6 +867,130 @@ function ProductTippingEditor({
             />
           </FormRow>
         </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t text-xs">
+          <FormRow label="Sync Sleeves">
+            <Switch
+              checked={Boolean(form.sync_both_sleeves)}
+              onCheckedChange={(v) => setForm((p) => ({ ...p, sync_both_sleeves: v }))}
+            />
+          </FormRow>
+          <FormRow label="Sync Front & Back">
+            <Switch
+              checked={Boolean(form.sync_front_back)}
+              onCheckedChange={(v) => setForm((p) => ({ ...p, sync_front_back: v }))}
+            />
+          </FormRow>
+          <FormRow label="Min Thickness (px)">
+            <Input
+              type="number"
+              min={1}
+              max={8}
+              step={0.5}
+              value={form.thickness_min ?? 2}
+              onChange={(e) => setForm((p) => ({ ...p, thickness_min: Number(e.target.value) || 2 }))}
+            />
+          </FormRow>
+          <FormRow label="Max Thickness (px)">
+            <Input
+              type="number"
+              min={2}
+              max={12}
+              step={0.5}
+              value={form.thickness_max ?? 9}
+              onChange={(e) => setForm((p) => ({ ...p, thickness_max: Number(e.target.value) || 9 }))}
+            />
+          </FormRow>
+        </div>
+      </div>
+
+      {/* Logo Settings & Print Types (Embroidery / Printing) */}
+      <div className="rounded-lg border p-3 space-y-3">
+        <span className="text-xs font-semibold block">Logo Upload, Background Removal &amp; Print Types</span>
+        <div className="flex flex-wrap gap-4 text-xs">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Switch
+              checked={logoCfg.logo_enabled}
+              onCheckedChange={(v) => updateLogoCfg({ logo_enabled: v })}
+            />
+            Logo Upload Enabled
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Switch
+              checked={logoCfg.bg_removal_enabled}
+              onCheckedChange={(v) => updateLogoCfg({ bg_removal_enabled: v })}
+            />
+            Background Removal Enabled
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Switch
+              checked={logoCfg.crop_enabled}
+              onCheckedChange={(v) => updateLogoCfg({ crop_enabled: v })}
+            />
+            Logo Crop Enabled
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Switch
+              checked={logoCfg.embroidery_enabled}
+              onCheckedChange={(v) => updateLogoCfg({ embroidery_enabled: v })}
+            />
+            Print Type: Embroidery
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <Switch
+              checked={logoCfg.printing_enabled}
+              onCheckedChange={(v) => updateLogoCfg({ printing_enabled: v })}
+            />
+            Print Type: Printing
+          </label>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3 text-xs pt-2 border-t">
+          <FormRow label="Supported Formats">
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {["PNG", "JPG", "JPEG", "WEBP", "SVG"].map((fmt) => {
+                const active = logoCfg.allowed_formats.includes(fmt);
+                return (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => {
+                      const next = active
+                        ? logoCfg.allowed_formats.filter((x) => x !== fmt)
+                        : [...logoCfg.allowed_formats, fmt];
+                      if (next.length > 0) updateLogoCfg({ allowed_formats: next });
+                    }}
+                    className={`rounded border px-2 py-0.5 text-[11px] font-medium cursor-pointer ${
+                      active ? "border-[#80011F] bg-rose-50 text-[#80011F]" : "border-border opacity-60"
+                    }`}
+                  >
+                    {fmt}
+                  </button>
+                );
+              })}
+            </div>
+          </FormRow>
+          <FormRow label="Max Image Resolution (px)">
+            <Input
+              type="number"
+              min={512}
+              max={12000}
+              value={logoCfg.max_resolution_px}
+              onChange={(e) =>
+                updateLogoCfg({ max_resolution_px: Math.max(512, Number(e.target.value) || 8000) })
+              }
+            />
+          </FormRow>
+          <FormRow label="Max File Size (MB)">
+            <Input
+              type="number"
+              min={1}
+              max={50}
+              value={logoCfg.max_file_size_mb}
+              onChange={(e) =>
+                updateLogoCfg({ max_file_size_mb: Math.max(1, Number(e.target.value) || 25) })
+              }
+            />
+          </FormRow>
+        </div>
       </div>
 
       {/* S3 Overlay & Mask Assets */}
@@ -907,8 +1056,18 @@ export function TippingManagementView() {
   const upsertProduct = useUpsertTippingProduct();
   const uploadAsset = useUploadTippingAsset();
 
-  const [tab, setTab] = useState<"global" | "colors" | "defaults" | "products">("global");
-  const [selectedProductId, setSelectedProductId] = useState<string>("");
+  const [tab, setTab] = useState<"global" | "colors" | "defaults" | "products">(() => {
+    if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("product")) {
+      return "products";
+    }
+    return "global";
+  });
+  const [selectedProductId, setSelectedProductId] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      return new URLSearchParams(window.location.search).get("product") || "";
+    }
+    return "";
+  });
   const [previewView, setPreviewView] = useState<TshirtViewType>("front");
   const [previewColorSlug, setPreviewColorSlug] = useState<string>("black");
   const [previewState, setPreviewState] = useState<PreviewState>({
