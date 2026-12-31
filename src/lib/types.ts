@@ -297,6 +297,28 @@ export interface CustomerDetail extends Customer {
   addresses: Address[];
 }
 
+export interface CustomerAddressInput {
+  id?: string;
+  fullName?: string;
+  phone?: string;
+  line1: string;
+  line2?: string | null;
+  city: string;
+  state: string;
+  pincode: string;
+  type?: AddressType;
+  isDefault?: boolean;
+}
+
+export interface CustomerMutationInput {
+  name: string;
+  email: string;
+  phone?: string | null;
+  company?: string | null;
+  role?: "CUSTOMER" | "ADMIN";
+  address?: CustomerAddressInput | null;
+}
+
 export interface Subscriber {
   id: string;
   email: string;
@@ -620,4 +642,231 @@ export interface AdminProductTippingConfig {
   thickness_min?: number;
   thickness_max?: number;
   is_published: boolean;
+}
+
+export type CustomizationRequestStatus =
+  | "New Request"
+  | "Reviewing"
+  | "Design in Progress"
+  | "Waiting for Customer Approval"
+  | "Completed";
+
+export interface AdminCustomizationRequest {
+  id: string;
+  requestCode: string;
+  userId?: string | null;
+  productId?: string | null;
+  productSlug?: string | null;
+  productName: string;
+  selectedColors: Array<{ colorName: string; colorHex?: string | null }>;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  instructions: string;
+  logoFileName?: string | null;
+  logoS3Key?: string | null;
+  logoS3Url?: string | null;
+  voiceFileName?: string | null;
+  voiceS3Key?: string | null;
+  voiceS3Url?: string | null;
+  voiceMimeType?: string | null;
+  voiceSizeBytes?: number | null;
+  voiceDurationSec?: number | null;
+  voiceTranscript?: string | null;
+  status: CustomizationRequestStatus;
+  adminNotes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCustomizationRequestsResponse {
+  items: AdminCustomizationRequest[];
+  total: number;
+  page: number;
+  limit: number;
+  statusCounts: Record<string, number>;
+}
+
+export interface AdminSidebarMenuItem {
+  id: string;
+  menuKey: string;
+  groupTitle: string;
+  label: string;
+  href: string;
+  iconName: string;
+  displayOrder: number;
+  isVisible: boolean;
+  isDeleted: boolean;
+  allowedRoles: string[];
+  isDefault: boolean;
+  updatedAt?: string;
+}
+
+export interface AdminSizePricingRule {
+  extraCharge2xl: number;
+  extraCharge3xl: number;
+  extraChargeSizes: Record<string, number>;
+  isActive: boolean;
+}
+
+export type CustomerCartStatus =
+  | "Active Cart"
+  | "Abandoned Cart"
+  | "Converted to Order"
+  | "Expired";
+
+export interface AdminCustomerCart {
+  id: string;
+  cartCode: string;
+  userId?: string | null;
+  customerName?: string | null;
+  customerEmail?: string | null;
+  customerPhone?: string | null;
+  emailOptOut: boolean;
+  items: Array<{
+    name?: string;
+    slug?: string;
+    colorName?: string;
+    size?: string;
+    qty?: number;
+    unitPrice?: number;
+    lineTotal?: number;
+  }>;
+  totalQty: number;
+  baseSubtotal: number;
+  extraSizeCharge: number;
+  totalAmount: number;
+  status: CustomerCartStatus | string;
+  convertedOrderId?: string | null;
+  reminderStatus: string;
+  reminderSentAt?: string | null;
+  reminderError?: string | null;
+  lastActivityAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCustomerCartsResponse {
+  items: AdminCustomerCart[];
+  total: number;
+  page: number;
+  limit: number;
+  statusCounts: Record<string, number>;
+}
+
+export interface AdminMockupElementLayer {
+  id: string;
+  type: "logo" | "text" | "shape";
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation?: number;
+  opacity?: number;
+  printType?: string;
+  text?: string;
+  fontFamily?: string;
+  color?: string;
+  shapeKind?: string;
+  imageUrl?: string;
+}
+
+export interface AdminMockupRecord {
+  id: string;
+  draftUuid: string;
+  userId?: string | null;
+  customer?: {
+    id: string;
+    name: string;
+    email: string;
+    phone?: string;
+    company?: string;
+  } | null;
+  productId?: string | null;
+  productSlug: string;
+  productName: string;
+  colorName: string;
+  colorHex: string;
+  selectedColors?: Array<{ name?: string; colorName?: string; hex?: string; colorHex?: string }> | null;
+  printType: string;
+  companyName?: string | null;
+  customText?: string | null;
+  frontPositionPreset?: string | null;
+  backPositionPreset?: string | null;
+  originalLogoUrl?: string | null;
+  bgRemovedLogoUrl?: string | null;
+  croppedLogoUrl?: string | null;
+  frontPreviewUrl?: string | null;
+  backPreviewUrl?: string | null;
+  leftPreviewUrl?: string | null;
+  rightPreviewUrl?: string | null;
+  generatedMockupUrl?: string | null;
+  requiredMockupViews?: string[];
+  frontElements: AdminMockupElementLayer[];
+  backElements: AdminMockupElementLayer[];
+  leftElements: AdminMockupElementLayer[];
+  rightElements: AdminMockupElementLayer[];
+  tipping?: Record<string, unknown> | null;
+  tippingGeometry?: Record<string, unknown> | null;
+  cropArea?: Record<string, unknown> | null;
+  cropDimensions?: Record<string, unknown> | null;
+  isCompleted: boolean;
+  status: string;
+  downloadCount: number;
+  lastDownloadedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminMockupsStats {
+  totalMockups: number;
+  completedCount: number;
+  pendingCount: number;
+  totalDownloads: number;
+  uniqueCustomers: number;
+}
+
+export interface AdminMockupCustomerStat {
+  customerId: string;
+  name: string;
+  email: string;
+  totalCount: number;
+  completedCount: number;
+  pendingCount: number;
+}
+
+export interface AdminMockupsListResponse {
+  stats: AdminMockupsStats;
+  perCustomerCounts: AdminMockupCustomerStat[];
+  filterOptions: {
+    products: Array<{ slug: string; name: string }>;
+    customers: Array<{ id: string; name: string; email: string }>;
+  };
+  items: AdminMockupRecord[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface AdminMockupDownloadLog {
+  id: string;
+  draftUuid: string;
+  userId?: string | null;
+  productSlug: string;
+  viewType: string;
+  mockupUrl?: string | null;
+  createdAt: string;
+}
+
+export interface AdminWebsiteSettingItem {
+  id: string;
+  settingKey: string;
+  category: "navigation" | "section" | "footer" | "customization" | string;
+  label: string;
+  description?: string | null;
+  isVisible: boolean;
+  sortOrder: number;
+  configJson: Record<string, unknown>;
+  defaultConfigJson?: Record<string, unknown>;
+  updatedAt?: string;
 }

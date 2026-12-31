@@ -7,22 +7,33 @@ import type {
   AdminCollection,
   AdminCustomizationFont,
   AdminCustomizationFontInput,
+  AdminCustomizationRequest,
+  AdminCustomizationRequestsResponse,
+  AdminCustomerCart,
+  AdminCustomerCartsResponse,
   AdminFabric,
   AdminLogoColor,
+  AdminMockupDownloadLog,
+  AdminMockupRecord,
+  AdminMockupsListResponse,
   AdminProduct,
   AdminProductTippingConfig,
   AdminPromotion,
   AdminReview,
+  AdminSidebarMenuItem,
+  AdminSizePricingRule,
   AdminTippingColor,
   AdminTippingColorInput,
   AdminTippingGlobalSettings,
   AdminTshirtColor,
   AdminTshirtColorImage,
+  AdminWebsiteSettingItem,
   AuthUser,
   Collection,
   CollectionInput,
   Customer,
   CustomerDetail,
+  CustomerMutationInput,
   DashboardStats,
   Enquiry,
   EnquiryStatus,
@@ -88,7 +99,13 @@ async function requestFull<T>(
   });
   const json = await res.json().catch(() => null);
   if (!res.ok) {
-    throw new ApiError(json?.message ?? `Request failed (${res.status})`, res.status, json?.description);
+    const rawMsg = String(json?.message ?? "");
+    const safeMsg =
+      res.status >= 500 ||
+      /prisma|sql|mysql|econn|internal server error/i.test(rawMsg)
+        ? "Something went wrong. Please try again in a moment."
+        : rawMsg || "Unable to complete your request. Please try again.";
+    throw new ApiError(safeMsg, res.status, json?.description);
   }
   return { data: json.data as T, message: json?.message ?? "" };
 }
@@ -105,6 +122,31 @@ const qs = (params: Record<string, string | number | undefined>) => {
   const s = sp.toString();
   return s ? `?${s}` : "";
 };
+
+async function downloadCsv(path: string, fallbackFilename: string): Promise<void> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: "GET",
+    headers: {
+      ...(authToken ? { authorization: `Bearer ${authToken}` } : {}),
+    },
+  });
+  if (!res.ok) {
+    const json = await res.json().catch(() => null);
+    throw new ApiError(json?.message ?? `Export failed (${res.status})`, res.status, json?.description);
+  }
+  const disposition = res.headers.get("content-disposition") ?? "";
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  const filename = match?.[1] ?? fallbackFilename;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
 
 // ---------- Auth ----------
 
@@ -359,16 +401,26 @@ export const likesApi = {
 // ---------- Leads & people ----------
 
 export const enquiriesApi = {
-  list: (params: { status?: EnquiryStatus; page: number; limit: number }) =>
+  list: (params: { q?: string; status?: EnquiryStatus; page: number; limit: number }) =>
     request<Paginated<Enquiry>>(`/enquiries/${qs(params)}`),
   updateStatus: (id: string, status: EnquiryStatus) =>
     requestFull<Enquiry>(`/enquiries/${id}`, { method: "PATCH", body: { status } }),
+  exportCsv: (params: { q?: string; status?: EnquiryStatus; scope?: "filtered" | "all" }) =>
+    downloadCsv(`/enquiries/export${qs(params)}`, `teeszone-enquiries-${new Date().toISOString().slice(0, 10)}.csv`),
 };
 
 export const customersApi = {
   list: (params: { q?: string; role?: "CUSTOMER" | "ADMIN"; page: number; limit: number }) =>
     request<Paginated<Customer>>(`/customers/${qs(params)}`),
   get: (id: string) => request<CustomerDetail>(`/customers/${id}`),
+  create: (input: CustomerMutationInput) =>
+    requestFull<CustomerDetail>("/customers/", { method: "POST", body: input }),
+  update: (id: string, input: CustomerMutationInput) =>
+    requestFull<CustomerDetail>(`/customers/${id}`, { method: "PATCH", body: input }),
+  remove: (id: string) =>
+    requestFull<{ deleted: boolean; id: string }>(`/customers/${id}`, { method: "DELETE" }),
+  exportCsv: (params: { q?: string; role?: "CUSTOMER" | "ADMIN"; scope?: "filtered" | "all" }) =>
+    downloadCsv(`/customers/export${qs(params)}`, `teeszone-customers-${new Date().toISOString().slice(0, 10)}.csv`),
 };
 
 export const newsletterApi = {
@@ -432,6 +484,10 @@ export interface AdminOrder {
   razorpayOrderId?: string | null;
   razorpayPaymentId?: string | null;
   amount: number;
+  baseSubtotal?: number | null;
+  extraSizeCharge?: number | null;
+  paymentVerified?: boolean | null;
+  convertedFromCartId?: string | null;
   currency: string;
   status: "Order Placed" | "Processing" | "Dispatched" | string;
   paymentStatus?: string;
@@ -462,6 +518,76 @@ export const ordersApi = {
     request<{ order: AdminOrder }>(`/orders/admin/${id}/status`, {
       method: "PATCH",
       body: JSON.stringify(payload),
+    }),
+  customerHistory: (userId: string) =>
+    request<{
+      customer: {
+        id: string;
+        name?: string | null;
+        email?: string | null;
+        phone?: string | null;
+        company?: string | null;
+        createdAt: string;
+      } | null;
+      orders: AdminOrder[];
+      carts: AdminCustomerCart[];
+      summary: { orderCount: number; totalSpent: number };
+    }>(`/orders/admin/customer-history/${encodeURIComponent(userId)}`),
+};
+
+export const adminMenusApi = {
+  list: () =>
+    request<{ items: AdminSidebarMenuItem[]; sidebar: AdminSidebarMenuItem[] }>("/admin/menus"),
+  update: (
+    menuKey: string,
+    body: Partial<Pick<AdminSidebarMenuItem, "label" | "groupTitle" | "displayOrder" | "isVisible" | "isDeleted" | "allowedRoles">>
+  ) =>
+    request<{ item: AdminSidebarMenuItem }>(`/admin/menus/${encodeURIComponent(menuKey)}`, {
+      method: "PUT",
+      body,
+    }),
+  bulkUpdate: (
+    items: Array<{ menuKey: string } & Partial<Pick<AdminSidebarMenuItem, "label" | "groupTitle" | "displayOrder" | "isVisible" | "isDeleted" | "allowedRoles">>>
+  ) =>
+    request<{ items: AdminSidebarMenuItem[] }>("/admin/menus/bulk", {
+      method: "PUT",
+      body: { items },
+    }),
+  resetDefaults: () =>
+    request<{ items: AdminSidebarMenuItem[] }>("/admin/menus/reset", {
+      method: "POST",
+    }),
+};
+
+export const sizePricingApi = {
+  get: () => request<{ rule: AdminSizePricingRule }>("/admin/size-pricing"),
+  update: (body: { extraCharge2xl?: number; extraCharge3xl?: number; isActive?: boolean }) =>
+    request<{ rule: AdminSizePricingRule }>("/admin/size-pricing", {
+      method: "PUT",
+      body,
+    }),
+};
+
+export const cartAdminApi = {
+  list: (params?: { search?: string; status?: string; page?: number; limit?: number }) =>
+    request<AdminCustomerCartsResponse>(
+      `/cart/admin${qs({
+        search: params?.search,
+        status: params?.status,
+        page: params?.page,
+        limit: params?.limit,
+      })}`
+    ),
+  runReminders: (body?: { cartId?: string; minInactiveHours?: number }) =>
+    request<{
+      checked: number;
+      markedAbandoned: number;
+      sent: number;
+      skipped: number;
+      failed: number;
+    }>("/cart/admin/run-reminders", {
+      method: "POST",
+      body: body || {},
     }),
 };
 
@@ -552,6 +678,98 @@ export const videosApi = {
       formData: fd,
     });
   },
+};
+
+export const customizationRequestsApi = {
+  list: (params?: { q?: string; status?: string; page?: number; limit?: number }) =>
+    request<AdminCustomizationRequestsResponse>(
+      `/customization-requests${qs({
+        q: params?.q,
+        status: params?.status,
+        page: params?.page,
+        limit: params?.limit,
+      })}`
+    ),
+  update: (id: string, body: { status?: string; adminNotes?: string | null }) =>
+    request<{ request: AdminCustomizationRequest }>(`/customization-requests/${id}`, {
+      method: "PATCH",
+      body,
+    }),
+  downloadLogo: (id: string, fallbackFilename: string) =>
+    downloadCsv(`/customization-requests/${id}/logo?download=1`, fallbackFilename),
+  downloadVoice: (id: string, fallbackFilename: string) =>
+    downloadCsv(`/customization-requests/${id}/voice?download=1`, fallbackFilename),
+  resolveLogoUrl: (logoS3Url?: string | null): string | null => {
+    if (!logoS3Url) return null;
+    if (logoS3Url.startsWith("/api/")) {
+      return `${API_URL.replace(/\/api$/, "")}${logoS3Url}`;
+    }
+    return logoS3Url;
+  },
+  resolveVoiceUrl: (voiceS3Url?: string | null): string | null => {
+    if (!voiceS3Url) return null;
+    if (voiceS3Url.startsWith("/api/")) {
+      return `${API_URL.replace(/\/api$/, "")}${voiceS3Url}`;
+    }
+    return voiceS3Url;
+  },
+};
+
+export const mockupsAdminApi = {
+  list: (params?: {
+    search?: string;
+    productSlug?: string;
+    customerId?: string;
+    status?: "all" | "completed" | "pending";
+    dateFrom?: string;
+    dateTo?: string;
+    page?: number;
+    limit?: number;
+  }) =>
+    request<AdminMockupsListResponse>(
+      `/mockups/admin${qs({
+        search: params?.search,
+        productSlug: params?.productSlug,
+        customerId: params?.customerId,
+        status: params?.status,
+        dateFrom: params?.dateFrom,
+        dateTo: params?.dateTo,
+        page: params?.page,
+        limit: params?.limit,
+      })}`
+    ),
+  get: (draftUuid: string) =>
+    request<{ mockup: AdminMockupRecord; downloadLogs: AdminMockupDownloadLog[] }>(
+      `/mockups/admin/${encodeURIComponent(draftUuid)}`
+    ),
+  downloadAsset: (
+    draftUuid: string,
+    kind: "front" | "back" | "left" | "right" | "combined" | "original" | "cropped" | "bgRemoved",
+    fallbackFilename: string
+  ) =>
+    downloadCsv(`/mockups/${encodeURIComponent(draftUuid)}/asset/${kind}`, fallbackFilename),
+};
+
+export const websiteSettingsAdminApi = {
+  list: () => request<{ items: AdminWebsiteSettingItem[] }>("/website-settings/admin"),
+  bulkUpdate: (
+    items: Array<{
+      settingKey: string;
+      label?: string;
+      isVisible?: boolean;
+      sortOrder?: number;
+      configJson?: Record<string, unknown>;
+    }>
+  ) =>
+    request<{ items: AdminWebsiteSettingItem[] }>("/website-settings/admin", {
+      method: "PUT",
+      body: { items },
+    }),
+  resetDefaults: (settingKeys?: string[]) =>
+    request<{ items: AdminWebsiteSettingItem[] }>("/website-settings/admin/reset", {
+      method: "POST",
+      body: settingKeys ? { settingKeys } : {},
+    }),
 };
 
 

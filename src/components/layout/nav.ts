@@ -1,6 +1,8 @@
 import {
   Activity,
   BadgePercent,
+  Eye,
+  Image as ImageIcon,
   Inbox,
   LayoutDashboard,
   Layers,
@@ -12,6 +14,7 @@ import {
   Shirt,
   ShoppingBag,
   Sliders,
+  Sparkles,
   Users,
   Heart,
   Camera,
@@ -47,6 +50,7 @@ export const NAV: NavGroup[] = [
     title: "Content",
     items: [
       { href: "/home-content", label: "Home Page", icon: LayoutDashboard },
+      { href: "/website-visibility", label: "Website Visibility", icon: Eye },
       { href: "/portfolio", label: "Client Portfolio", icon: Camera },
       { href: "/production-videos", label: "Production Videos", icon: Video },
       { href: "/fabrics", label: "Fabrics", icon: Shirt },
@@ -58,13 +62,43 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/activities", label: "Customer Activities", icon: Activity },
       { href: "/orders", label: "Customer Orders", icon: ShoppingBag },
+      { href: "/mockups", label: "Mockup Management", icon: ImageIcon },
+      { href: "/customization-requests", label: "Customization Requests", icon: Sparkles },
       { href: "/likes", label: "Product Likes", icon: Heart },
       { href: "/enquiries", label: "Enquiries", icon: Inbox },
       { href: "/customers", label: "Customers", icon: Users },
       { href: "/newsletter", label: "Newsletter", icon: Mail },
     ],
   },
+  {
+    title: "Settings",
+    items: [
+      { href: "/menus", label: "Sidebar Menus", icon: Sliders },
+    ],
+  },
 ];
+
+export const ICON_BY_NAME: Record<string, LucideIcon> = {
+  Activity,
+  BadgePercent,
+  Eye,
+  Image: ImageIcon,
+  Inbox,
+  LayoutDashboard,
+  Layers,
+  Mail,
+  MessageSquareQuote,
+  Package,
+  Palette,
+  Shirt,
+  ShoppingBag,
+  Sliders,
+  Sparkles,
+  Users,
+  Heart,
+  Camera,
+  Video,
+};
 
 export const pageTitle = (pathname: string) => {
   const all = NAV.flatMap((g) => g.items);
